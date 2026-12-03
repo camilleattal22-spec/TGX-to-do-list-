@@ -975,7 +975,8 @@ function renderFilters(){
 function renderTaskRow(project, taskId, task){
   const st = taskState(project, taskId);
   const row = el("div", "row" + (st.status==="done" ? " done" : st.status==="na" ? " na" : ""));
-  const rowNum = task.id.replace("t","");
+  const rowNumMatch = task.id.match(/(\d+)$/);
+  const rowNum = rowNumMatch ? rowNumMatch[1] : task.id;
   row.innerHTML = `
     <div class="rownum tnum">${rowNum}</div>
     <div class="taskname">${esc(task.text)}</div>
