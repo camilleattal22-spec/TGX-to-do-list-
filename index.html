@@ -578,70 +578,6 @@ const PHASES = [
   ]},
 ];
 
-/* ===================== Référentiel spécifique à Emilie ===================== */
-const EMILIE_PHASES = [
-  { id:"p1", color:"var(--p1)", short:"Réception", title:"PHASE APPEL D'OFFRE — RÉCEPTION ET REMISE DE PROJET", tasks:[
-    "Remplissage des infos et dates clés dans Monday/Hubspot/Dropbox",
-    "Réception du plan du hall",
-    "Réception du guide technique (dans Dropbox -> Jean Marc)",
-    "Point de finalisation avec son manager (+ Sébastien si + de 100 k€) — projet final + budget à valider",
-    {t:"Remise de projet", hint:"date ?"},
-    "Mail de remerciement / réassurance dans la semaine suivante si pas de retour",
-  ]},
-  { id:"p2", color:"var(--p2)", short:"Ajustements", title:"PHASE APPEL D'OFFRE — MODIFICATIONS ET AJUSTEMENTS AVANT DE REMPORTER L'AO", tasks:[] },
-  { id:"p3", color:"var(--p3)", short:"Production", title:"PROJET GAGNÉ — PHASE DE PRODUCTION", tasks:[
-    "Validation officielle du client",
-    "Allers/retours et Validation des devis auprès des prestataires",
-    "Menuiserie",
-    "Tapisserie (sol, velum, pose de bâches…)",
-    "Électricité",
-    "Audiovisuel",
-    "Signalétique",
-    "Impression bâche",
-    "Loueur de mobilier",
-    "Animations",
-    "Ménage",
-    "Végétation",
-    "Nettoyage",
-    "Achat de fournitures / déco diverses",
-    "Photographe",
-    "Services essentiels : Ambre",
-    "Transport / Logistique : Jean-Marc",
-    "Envoi mails aux prestataires non retenus",
-    "Suivi du retroplanning Client & Prestataires",
-    "Demande de la facture d'acompte à Anto (50% pour projet > à 25k€)",
-    {t:"Demande BE du plan \"valid orga\"", hint:"deadline ?"},
-    "Demande BE du plan \"signalétique\"",
-    "Envoi du plan signalétique + médias au client",
-    "Demande BE du plan \"commandes techniques\"",
-    {t:"Passage des commandes techniques (électricité, élingues, nettoyage, eau, internet…)", hint:"deadline ?"},
-    "Établissement des documents obligatoires (PPSPS, DOT, note de calcul mezza, extincteurs…)",
-    "Planification du déplacement",
-    "Envoi des plans techniques aux prestataires",
-    "Réception des visuels clients",
-    "Demande BE des vues 3D finales",
-    "Envoi du BAT aux clients pour validation",
-    "Envoi des médias à l'équipe Audiovisuel",
-    "Envoi des visuels définitifs à l'imprimeur",
-    "Création des badges exposants pour l'ouverture et/ou badges montages",
-    "Organisation du planning de montage avec les prestataires",
-    "Avez-vous pensé à tout ? Votre badge, la signa, les plans imprimés, vos chaussures de sécurité… ?",
-  ]},
-  { id:"p4", color:"var(--p4)", short:"Montage", title:"MONTAGE ET OUVERTURE SALON", tasks:[
-    "Montage - suivi sur place ou suivi avec l'externe engagé",
-    "Présence à l'ouverture du salon",
-    "Démontage - suivi de loin ou de près",
-    "Gestion du stockage (récupération d'éléments, listing, étiquettage...)",
-  ]},
-  { id:"p5", color:"var(--p5)", short:"Post-event", title:"PROJET GAGNÉ - PHASE POST-EVENT", tasks:[
-    "Établissement du devis de suppléments et envoi aux clients (si besoin)",
-    "Demande d'envoi de la facture de solde à Anto",
-    "Envoi du questionnaire de satisfaction client",
-    "Prise de rdv pour le RETEX avec les clients",
-  ]},
-  { id:"p6", color:"var(--p6)", short:"Clôture", title:"THE GOOD EXPERIENCE !", tasks:[] },
-];
-
 // flatten with stable ids — chaque référentiel a son propre espace d'ids (préfixe) pour ne jamais se chevaucher
 function flattenPhases(phasesArr, prefix){
   let n = 0;
@@ -661,21 +597,30 @@ function flattenPhases(phasesArr, prefix){
 }
 const TASKS = flattenPhases(PHASES, "t");
 const TOTAL_TASKS = TASKS.length;
-const EMILIE_TASKS = flattenPhases(EMILIE_PHASES, "e");
-const EMILIE_TOTAL_TASKS = EMILIE_TASKS.length;
 
-// Emilie a sa propre checklist (différente de celle des autres collaborateurs) ; on la détecte par son nom.
-function normalizeName(s){
-  return (s||"").toString().trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+// EMILIE_PHASES n'est plus utilisée en dur : elle a été migrée dans Firebase
+// (champ "customPhases" sur son document collaborateur — voir migrate-emilie-checklist.html).
+// On la garde ici en commentaire pour mémoire / recréation éventuelle :
+// const EMILIE_PHASES = [ ... ];
+
+// Référentiel personnalisé par collaborateur : un collaborateur peut avoir, dans Firebase,
+// un champ "customPhases" (même format que PHASES) sur son document — s'il existe et n'est
+// pas vide, il remplace entièrement la checklist standard pour tous ses projets.
+function getOwner(project){
+  return project ? collaborators.find(c => c.id === project.ownerId) : null;
 }
-function isEmilieProject(project){
-  if(!project) return false;
-  const owner = collaborators.find(c => c.id === project.ownerId);
-  return !!(owner && normalizeName(owner.name).startsWith("emilie"));
+function getProjectChecklist(project){
+  const owner = getOwner(project);
+  if(owner && Array.isArray(owner.customPhases) && owner.customPhases.length){
+    const tasks = flattenPhases(owner.customPhases, "c" + owner.id + "_");
+    return { phases: owner.customPhases, tasks, total: tasks.length, custom: true };
+  }
+  return { phases: PHASES, tasks: TASKS, total: TOTAL_TASKS, custom: false };
 }
-function getProjectPhases(project){ return isEmilieProject(project) ? EMILIE_PHASES : PHASES; }
-function getProjectTasks(project){ return isEmilieProject(project) ? EMILIE_TASKS : TASKS; }
-function getProjectTotalTasks(project){ return isEmilieProject(project) ? EMILIE_TOTAL_TASKS : TOTAL_TASKS; }
+function getProjectPhases(project){ return getProjectChecklist(project).phases; }
+function getProjectTasks(project){ return getProjectChecklist(project).tasks; }
+function getProjectTotalTasks(project){ return getProjectChecklist(project).total; }
+function hasCustomPhases(project){ return getProjectChecklist(project).custom; }
 
 /* ===================== État ===================== */
 let projects = [];              // [{id, ownerId, name, order, tasks:{[taskId]:{status,notes}}, extraTasks:{[id]:{phaseId,label,status,notes,deleted}}}]
@@ -1282,7 +1227,7 @@ function nextStatus(current, allowNA){
 }
 async function cycleStatus(projectId, taskId, current){
   const project = projects.find(p => p.id === projectId);
-  const next = nextStatus(current, isEmilieProject(project));
+  const next = nextStatus(current, hasCustomPhases(project));
   const task = getProjectTasks(project).find(t => t.id === taskId);
   const startsProduction = !!(task && task.phaseId === "p3" && next !== "todo" && project && !phaseHasProgress(project, "p3"));
   if(dbUnavailable){
@@ -1344,7 +1289,7 @@ async function addExtraTask(projectId, phaseId, label){
 
 async function cycleExtraStatus(projectId, extraId, current){
   const project = projects.find(p => p.id === projectId);
-  const next = nextStatus(current, isEmilieProject(project));
+  const next = nextStatus(current, hasCustomPhases(project));
   if(dbUnavailable){
     const p = projects.find(p=>p.id===projectId);
     p.extraTasks[extraId] = Object.assign({}, p.extraTasks[extraId], { status: next });
